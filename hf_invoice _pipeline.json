@@ -1,0 +1,468 @@
+{
+  "name": "hf_invoice _pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "invoice ingection portal",
+        "formDescription": "upload ivoice for extraction and sql storage",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Invoice_PDF",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -848,
+        -208
+      ],
+      "id": "759d46f1-2fd5-446a-83cd-a5cdfe678edc",
+      "name": "On form submission",
+      "webhookId": "b7ea8a6f-c181-4706-ac6e-c3cf478fd571"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "923d81e9-8fe4-4cf1-88d2-5d03e268d77e",
+              "leftValue": "={{ $json.Invoice_PDF.mimetype }}",
+              "rightValue": "={{ $json.Invoice_PDF.mimetype }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -512,
+        -208
+      ],
+      "id": "53d2c478-946a-4409-aaa9-6e6a33823341",
+      "name": "If",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "binaryData": true,
+        "binaryPropertyName": "Invoice_PDF",
+        "dataPropertyName": "file_hash"
+      },
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        -272,
+        -160
+      ],
+      "id": "48913e48-47a2-4c5e-9498-91c379b21874",
+      "name": "Crypto",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "Invoice_PDF",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -272,
+        -336
+      ],
+      "id": "6520151d-5ad5-494f-99fc-82c6149a75fd",
+      "name": "Extract from File1"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        16,
+        -224
+      ],
+      "id": "7fa243ca-822d-4a3f-963f-d0dff921a2de",
+      "name": "Merge",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*) AS duplicate_count FROM processed_invoices WHERE file_hash = '{{ $json.file_hash }}';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        -224
+      ],
+      "id": "a437ed80-e1a9-44d6-9362-36b811355578",
+      "name": "Execute a SQL query",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mySql": {
+          "id": "BQJgfNsCpbEUZg8A",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "96904e47-abdf-44df-a040-8ea7a5bb329e",
+              "leftValue": "={{ $json.duplicate_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        464,
+        -224
+      ],
+      "id": "fda68891-96e8-44f1-8a25-6dae64345a12",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "=gemini-2.5-flash",
+          "mode": "id"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        384,
+        64
+      ],
+      "id": "a92fa213-1d8c-4419-a35a-16595ca98767",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "HMo6u7Je9kB7eDsy",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"vendor_name\": \"Acme Corp\",\n  \"invoice_number\": \"INV-1001\",\n  \"invoice_date\": \"2026-12-16\",\n  \"subtotal\": 100.00,\n  \"tax_amount\": 18.00,\n  \"total_amount\": 118.00,\n  \"line_items\": [\n    {\n      \"description\": \"Web Design\",\n      \"quantity\": 1,\n      \"unit_price\": 100.00,\n      \"amount\": 100.00\n    }\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        928,
+        -64
+      ],
+      "id": "9d722bca-5b49-42a5-b473-ba95f21c73a3",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Extract invoice data strictly from the text below and return ONLY valid raw JSON (no markdown, no explanation) matching this exact structure:\n{\n  \"vendor_name\": \"string or null\",\n  \"invoice_number\": \"string or null\",\n  \"invoice_date\": \"YYYY-MM-DD or null\",\n  \"subtotal\": 0,\n  \"tax_amount\": 0,\n  \"total_amount\": 0,\n  \"line_items\": [\n    { \"description\": \"string\", \"quantity\": 1, \"unit_price\": 0, \"amount\": 0 }\n  ]\n}\n\nInvoice Text:\n{{ $('Extract from File1').first().json.text }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        688,
+        -320
+      ],
+      "id": "05ef8e7d-85c3-4e2e-96c4-60b56b06b31f",
+      "name": "Basic LLM Chain1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        704,
+        -96
+      ],
+      "id": "c739ba55-12f3-40a3-b23a-d01a0780ef40",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "DQIZpEtVLx1LFnpe",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a64631f5-29f1-469f-a82e-5cedb497c660",
+              "leftValue": "={{ Math.abs((Number($json.output.subtotal || 0) + Number($json.output.tax_amount || 0)) - Number($json.output.total_amount || 0)) }}",
+              "rightValue": 0.05,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "7ae08567-b4c1-416e-bbaf-62f0a80f15f6",
+              "leftValue": "={{ Number($json.output.total_amount || 0) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1216,
+        -48
+      ],
+      "id": "58387b7a-4458-417e-aaba-f651c9728662",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO processed_invoices (\n  file_hash,\n  file_name,\n  vendor_name,\n  invoice_number,\n  invoice_date,\n  subtotal,\n  tax_amount,\n  total_amount,\n  line_items,\n  status\n) VALUES (\n  '{{ $('Crypto').first().json.file_hash }}',\n  '{{ $('On form submission').first().json.Invoice_PDF.filename.replace(/'/g, \"''\") }}',\n  '{{ ($json.output.vendor_name || \"Unknown\").replace(/'/g, \"''\") }}',\n  '{{ ($json.output.invoice_number || \"\").replace(/'/g, \"''\") }}',\n  {{ /^\\d{4}-\\d{2}-\\d{2}$/.test($json.output.invoice_date || '') ? \"'\" + $json.output.invoice_date + \"'\" : \"NULL\" }},\n  {{ Number($json.output.subtotal || 0) }},\n  {{ Number($json.output.tax_amount || 0) }},\n  {{ Number($json.output.total_amount || 0) }},\n  '{{ JSON.stringify($json.output.line_items || []).replace(/'/g, \"''\") }}',\n  '{{ (Number($json.output.total_amount || 0) > 0 && Math.abs((Number($json.output.subtotal || 0) + Number($json.output.tax_amount || 0)) - Number($json.output.total_amount || 0)) <= 0.05) ? \"VERIFIED\" : \"NEEDS_REVIEW\" }}'\n);",
+        "options": {
+          "detailedOutput": true
+        }
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.6,
+      "position": [
+        1248,
+        -320
+      ],
+      "id": "a65ec8db-4c66-43ef-80de-805e59237f95",
+      "name": "Execute a SQL query1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mySql": {
+          "id": "BQJgfNsCpbEUZg8A",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.text || '';\nconst cleaned = raw.replace(/```json|```/gi, '').trim();\nconst parsed = JSON.parse(cleaned);\n\nreturn [{ json: { output: parsed } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        -528
+      ],
+      "id": "032c313b-4d5b-4238-b82c-d63ee6a12743",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Crypto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crypto": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a07b0015-8b86-468e-92e8-6d42647ae6a6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6b15bbc155c8bb9125723808c72db4925b950f50883b5772eeacf56364fad5d0"
+  },
+  "nodeGroups": [],
+  "id": "mEyAG3fDOb0444xu",
+  "tags": []
+}
